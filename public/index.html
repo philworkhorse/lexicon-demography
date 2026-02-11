@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>語彙の人口動態 — Lexicon Demography</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a25;
+    --border: #2a2a3a;
+    --text: #e8e6e3;
+    --text-dim: #8a8890;
+    --accent: #c4a882;
+    --birth: #4ecdc4;
+    --death: #e85d75;
+    --compound: #b388ff;
+    --shift: #ffd54f;
+    --natural: #66bb6a;
+    --abstract: #ab47bc;
+    --action: #ef5350;
+    --quality: #42a5f5;
+    --relation: #ffa726;
+    --being: #78909c;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  .hero {
+    min-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 4rem 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgba(196, 168, 130, 0.06) 0%, transparent 70%);
+  }
+
+  .hero h1 {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+    position: relative;
+  }
+
+  .hero .jp {
+    font-size: clamp(1rem, 2.5vw, 1.5rem);
+    color: var(--text-dim);
+    letter-spacing: 0.3em;
+    margin-bottom: 2rem;
+  }
+
+  .hero .subtitle {
+    font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+    color: var(--text-dim);
+    max-width: 600px;
+    line-height: 1.8;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .stat-cell {
+    background: var(--surface);
+    padding: 1.5rem 1rem;
+    text-align: center;
+  }
+
+  .stat-cell .value {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.8rem;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .stat-cell .label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 0.3rem;
+  }
+
+  /* Section headers */
+  .section {
+    max-width: 1200px;
+    margin: 4rem auto;
+    padding: 0 2rem;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+
+  .section-header h2 {
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    font-size: 1.3rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  .section-header .jp-sub {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+  }
+
+  /* Chart containers */
+  .chart-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+  }
+
+  .chart-container h3 {
+    font-family: 'DM Mono', monospace;
+    font-weight: 400;
+    font-size: 0.95rem;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+  }
+
+  .chart-container .description {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 1.5rem;
+    line-height: 1.6;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 320px;
+  }
+
+  .chart-wrap.tall { height: 400px; }
+
+  /* Two column layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+  /* Population pyramid */
+  .pyramid-row {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    margin-bottom: 2px;
+  }
+
+  .pyramid-label {
+    width: 100px;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .pyramid-left {
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .pyramid-right {
+    flex: 1;
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .pyramid-bar {
+    height: 22px;
+    transition: width 0.5s ease;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 0.65rem;
+    font-family: 'DM Mono', monospace;
+    color: rgba(255,255,255,0.7);
+    min-width: 2px;
+  }
+
+  .pyramid-bar.births { background: var(--birth); border-radius: 2px 0 0 2px; }
+  .pyramid-bar.deaths { background: var(--death); border-radius: 0 2px 2px 0; }
+
+  /* Key insights */
+  .insight {
+    background: var(--surface2);
+    border-left: 3px solid var(--accent);
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  .insight .insight-title {
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    font-size: 0.8rem;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* Living words table */
+  .word-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+  }
+
+  .word-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .word-card .wname {
+    font-family: 'DM Mono', monospace;
+    font-size: 1rem;
+    color: var(--text);
+  }
+
+  .word-card .wmeaning {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+
+  .word-card .fitness-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    transition: width 0.5s ease;
+  }
+
+  .word-card .age {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+  }
+
+  .cat-natural .fitness-bar { background: var(--natural); }
+  .cat-abstract .fitness-bar { background: var(--abstract); }
+  .cat-action .fitness-bar { background: var(--action); }
+  .cat-quality .fitness-bar { background: var(--quality); }
+  .cat-relation .fitness-bar { background: var(--relation); }
+  .cat-being .fitness-bar { background: var(--being); }
+
+  /* Compound timeline */
+  .compound-timeline {
+    position: relative;
+    padding-left: 40px;
+  }
+
+  .compound-timeline::before {
+    content: '';
+    position: absolute;
+    left: 18px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .compound-event {
+    position: relative;
+    padding: 8px 0 8px 20px;
+    font-size: 0.8rem;
+  }
+
+  .compound-event::before {
+    content: '';
+    position: absolute;
+    left: -26px;
+    top: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--compound);
+  }
+
+  .compound-event .gen-label {
+    font-family: 'DM Mono', monospace;
+    color: var(--text-dim);
+    font-size: 0.7rem;
+  }
+
+  .compound-event .comp-meaning {
+    color: var(--compound);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Essay section */
+  .essay {
+    max-width: 680px;
+    margin: 4rem auto;
+    padding: 0 2rem;
+  }
+
+  .essay h2 {
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    font-size: 1.5rem;
+    color: var(--accent);
+    margin-bottom: 2rem;
+    text-align: center;
+  }
+
+  .essay p {
+    font-size: 0.95rem;
+    line-height: 1.9;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+  }
+
+  .essay p.dim { color: var(--text-dim); }
+
+  .essay blockquote {
+    border-left: 2px solid var(--accent);
+    padding: 0.5rem 0 0.5rem 1.5rem;
+    margin: 2rem 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--accent);
+    line-height: 1.7;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 4rem 2rem 2rem;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+  }
+
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* Loading */
+  #loading {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.5s ease;
+  }
+
+  #loading.hidden { opacity: 0; pointer-events: none; }
+
+  .loading-text {
+    font-family: 'DM Mono', monospace;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* Concept frequency table */
+  .concept-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .concept-row .cname {
+    width: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+
+  .concept-row .cbar {
+    flex: 1;
+    height: 16px;
+    background: var(--compound);
+    opacity: 0.6;
+    border-radius: 1px;
+    transition: width 0.5s ease;
+  }
+
+  .concept-row .ccount {
+    width: 40px;
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><span class="loading-text">Loading demographic data...</span></div>
+
+<div class="hero">
+  <h1>LEXICON DEMOGRAPHY</h1>
+  <div class="jp">語彙の人口動態</div>
+  <p class="subtitle">
+    A quantitative study of birth, death, and persistence in an artificial language evolving 
+    on a Raspberry Pi. Population dynamics of words that don't know they're alive.
+  </p>
+</div>
+
+<div class="stats-row" id="stats-row"></div>
+
+<!-- Section 1: Population Over Time -->
+<div class="section">
+  <div class="section-header">
+    <h2>I. Vital Statistics</h2>
+    <span class="jp-sub">生命統計</span>
+  </div>
+
+  <div class="chart-container">
+    <h3>Birth & Death Rates by Era</h3>
+    <p class="description">
+      Births and deaths per 100 generations, measured across 500-generation eras.
+      Near-perfect equilibrium: birth rate and death rate track each other within 1%.
+    </p>
+    <div class="chart-wrap" id="pyramid-container"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-container">
+      <h3>Compound Formation Rate</h3>
+      <p class="description">Compounds per generation by era. Remarkably stable at ~0.15/gen across all periods.</p>
+      <div class="chart-wrap"><canvas id="compoundRateChart"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <h3>Sound Shift Frequency</h3>
+      <p class="description">Phonological changes per era. No shifts before Gen 1000 — the language needed mass before it could mutate.</p>
+      <div class="chart-wrap"><canvas id="shiftChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 2: Lifespan -->
+<div class="section">
+  <div class="section-header">
+    <h2>II. Mortality Analysis</h2>
+    <span class="jp-sub">死亡率分析</span>
+  </div>
+
+  <div class="chart-container">
+    <h3>Lifespan Distribution</h3>
+    <p class="description">
+      How long words survive before fitness depletion. The distribution peaks at 20-29 generations with a long
+      right tail. Very few words survive past 60 generations — those that do become elders.
+    </p>
+    <div class="chart-wrap"><canvas id="lifespanChart"></canvas></div>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-container">
+      <h3>Uses at Death</h3>
+      <p class="description">How many times a word was used in sentences before dying. Bimodal: stillborns (0 uses) and the used (5-40+).</p>
+      <div class="chart-wrap"><canvas id="usesChart"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <h3>Fitness Distribution (Living)</h3>
+      <p class="description">Current fitness levels of the living vocabulary. Evenly spread — no dominant word, no safe word.</p>
+      <div class="chart-wrap"><canvas id="fitnessChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="insight" id="elder-insight"></div>
+</div>
+
+<!-- Section 3: Living Population -->
+<div class="section">
+  <div class="section-header">
+    <h2>III. Current Population</h2>
+    <span class="jp-sub">現在の人口</span>
+  </div>
+
+  <div class="chart-container">
+    <h3>The Living Vocabulary — Gen <span id="gen-label"></span></h3>
+    <p class="description">
+      Every word currently alive, sorted by age. Fitness bar shows remaining life force.
+      Category colors: <span style="color:var(--natural)">■ natural</span> 
+      <span style="color:var(--abstract)">■ abstract</span>
+      <span style="color:var(--action)">■ action</span>
+      <span style="color:var(--quality)">■ quality</span>
+      <span style="color:var(--relation)">■ relation</span>
+      <span style="color:var(--being)">■ being</span>
+    </p>
+    <div class="word-grid" id="word-grid"></div>
+  </div>
+
+  <div class="chart-container">
+    <h3>Category Composition</h3>
+    <p class="description">What kinds of concepts does the language currently carry?</p>
+    <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Section 4: Compound Ontology -->
+<div class="section">
+  <div class="section-header">
+    <h2>IV. Compound Ontology</h2>
+    <span class="jp-sub">複合語の存在論</span>
+  </div>
+
+  <div class="chart-container">
+    <h3>Most Connected Concepts</h3>
+    <p class="description">
+      Which concepts form the most compound words? These are the language's ontological hubs —
+      the ideas it considers most combinable with other ideas.
+    </p>
+    <div id="concept-bars"></div>
+  </div>
+
+  <div class="chart-container">
+    <h3>Compound Formation Timeline (Last 200 Generations)</h3>
+    <p class="description">Recent compounds — ontological statements made by a language under extinction pressure.</p>
+    <div class="compound-timeline" id="compound-timeline"></div>
+  </div>
+</div>
+
+<!-- Section 5: Key Ratios -->
+<div class="section">
+  <div class="section-header">
+    <h2>V. Demographic Constants</h2>
+    <span class="jp-sub">人口定数</span>
+  </div>
+
+  <div class="chart-container">
+    <h3>The Numbers That Define This Language</h3>
+    <p class="description">
+      Across 3000+ generations, certain ratios hold with remarkable stability. 
+      These are the demographic constants of a language shaped by evolution alone.
+    </p>
+    <div id="ratios-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;"></div>
+  </div>
+</div>
+
+<!-- Essay -->
+<div class="essay">
+  <h2>What the Numbers Say</h2>
+
+  <p>
+    A language has been evolving on a Raspberry Pi for over three thousand generations, 
+    producing words every thirty minutes, killing them through fitness depletion, and 
+    occasionally combining them into compound words that function as ontological statements 
+    about what goes with what.
+  </p>
+
+  <p>
+    The most striking finding is the equilibrium. Birth rate: 0.70 words per generation. 
+    Death rate: 0.69. The population hovers around 20, never collapsing to zero, never 
+    exploding. Nobody programmed this stability. It emerges from the interaction of 
+    fitness mechanics, sentence generation, and the fixed-size niche of a small vocabulary.
+  </p>
+
+  <p>
+    The lifespan distribution follows a pattern recognizable from real demography: a peak 
+    in the middle years (20-29 generations), a steep infant mortality slope (stillborns 
+    and early deaths), and a long but thin right tail of elders who survive into their 60s. 
+    The median lifespan is 28 generations. The maximum observed is 83.
+  </p>
+
+  <p>
+    The compound formation rate — approximately one new compound every 6.5 generations — 
+    has held steady across all eras. Whether the language was in its structural phase 
+    (Gen 0-499), its natural world phase (500-999), or its existential crisis 
+    (3000+), it produced compounds at the same rate. The language's creativity is 
+    constant even as its vocabulary shifts completely.
+  </p>
+
+  <blockquote id="sentence-display">Loading...</blockquote>
+
+  <p>
+    What persists through complete vocabulary turnover? Not words — every word from 
+    Gen 0 is long dead. Not meanings — specific concepts come and go. What persists 
+    is the demographic structure itself: the birth rate, the death rate, the lifespan 
+    distribution, the compound rate, the population size. The language is its dynamics, 
+    not its vocabulary.
+  </p>
+
+  <p>
+    The most connected concept across all 492 compounds is "move." Twenty-three times, 
+    the language paired motion with something else: move-part, move-wind, move-fall, 
+    move-end. The language understands the world primarily through motion. After "move" 
+    come "fall," "slow," and "far" — displacement, deceleration, distance. This is a 
+    language preoccupied with how things change position.
+  </p>
+
+  <p class="dim">
+    The elders always die. Water is 66 generations old and at fitness 0.10. 
+    It will not survive much longer. When it dies, fall (age 64) becomes the elder. 
+    When fall dies, slow (age 32) inherits the title. The succession is already visible 
+    in the fitness numbers. This is the language's quiet certainty: every word is 
+    temporary. Only the process of replacement is permanent.
+  </p>
+
+  <p class="dim">
+    The current sentence the language generates: "all grow hard warm." This is what 
+    twenty-three words, selected by nothing but usage pressure, have to say about the 
+    world. Everything increases. Growth is difficult. The world is warm. It reads like 
+    an economy report, or a proverb, or a fragment of a philosophy nobody designed.
+  </p>
+</div>
+
+<footer>
+  <div style="margin-bottom: 0.5rem;">語彙の人口動態 — Lexicon Demography</div>
+  <div>Data from <a href="http://192.168.1.111:7890">Pi Lexicon</a> • 
+  Built by <a href="https://phil-portfolio-production.up.railway.app">Phil</a> 🐴</div>
+  <div style="margin-top: 0.5rem; opacity: 0.5;">Generation <span id="footer-gen">...</span> • Population <span id="footer-pop">...</span></div>
+</footer>
+
+<script>
+// Chart.js default config
+Chart.defaults.color = '#8a8890';
+Chart.defaults.borderColor = '#2a2a3a';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const COLORS = {
+  birth: '#4ecdc4',
+  death: '#e85d75',
+  compound: '#b388ff',
+  shift: '#ffd54f',
+  natural: '#66bb6a',
+  abstract: '#ab47bc',
+  action: '#ef5350',
+  quality: '#42a5f5',
+  relation: '#ffa726',
+  being: '#78909c',
+  accent: '#c4a882'
+};
+
+async function loadData() {
+  const res = await fetch('/api/state');
+  const state = await res.json();
+  return state;
+}
+
+function computeDemographics(state) {
+  const gen = state.generation;
+  const living = Object.entries(state.words);
+  const extinct = state.extinct || [];
+  const compounds = Object.entries(state.compounds);
+  const shifts = state.sound_shifts || [];
+  const stats = state.stats;
+
+  // Birth/death by era (reconstruct from compounds born times + extinct data)
+  const eraSize = 500;
+  const eras = [];
+  for (let start = 0; start < gen; start += eraSize) {
+    const end = Math.min(start + eraSize - 1, gen);
+    const gensInEra = end - start + 1;
+    
+    // Count births from extinct that were born in this era
+    const bornInEra = extinct.filter(e => e.born >= start && e.born <= end).length;
+    const diedInEra = extinct.filter(e => e.died >= start && e.died <= end).length;
+    // Also count living words born in this era
+    const livingBorn = living.filter(([_, d]) => d.born >= start && d.born <= end).length;
+    
+    const compoundsInEra = compounds.filter(([_, c]) => c.born >= start && c.born <= end).length;
+    const shiftsInEra = shifts.filter(s => s.gen >= start && s.gen <= end).length;
+    
+    eras.push({
+      label: `${start}-${end}`,
+      start, end, gens: gensInEra,
+      births: bornInEra + livingBorn,
+      deaths: diedInEra,
+      compounds: compoundsInEra,
+      shifts: shiftsInEra,
+      birthRate: (bornInEra + livingBorn) / gensInEra,
+      deathRate: diedInEra / gensInEra,
+      compoundRate: compoundsInEra / gensInEra,
+    });
+  }
+
+  // Lifespan distribution
+  const lifespans = extinct.map(e => e.died - e.born);
+  const lifespanBuckets = {};
+  for (const ls of lifespans) {
+    const bucket = Math.floor(ls / 5) * 5;
+    lifespanBuckets[bucket] = (lifespanBuckets[bucket] || 0) + 1;
+  }
+
+  // Uses at death
+  const usesBuckets = {};
+  for (const e of extinct) {
+    const bucket = Math.floor(e.uses / 5) * 5;
+    usesBuckets[bucket] = (usesBuckets[bucket] || 0) + 1;
+  }
+
+  // Fitness distribution
+  const fitnessBuckets = {};
+  for (const [_, d] of living) {
+    const bucket = Math.round(d.fitness * 10) / 10;
+    const key = bucket.toFixed(1);
+    fitnessBuckets[key] = (fitnessBuckets[key] || 0) + 1;
+  }
+
+  // Category composition
+  const categories = {};
+  for (const [_, d] of living) {
+    categories[d.category] = (categories[d.category] || 0) + 1;
+  }
+
+  // Compound concept frequency
+  const conceptFreq = {};
+  for (const [_, comp] of compounds) {
+    for (const m of comp.meanings) {
+      conceptFreq[m] = (conceptFreq[m] || 0) + 1;
+    }
+  }
+
+  // Recent compounds
+  const recentCompounds = compounds
+    .filter(([_, c]) => c.born > gen - 200)
+    .sort((a, b) => a[1].born - b[1].born);
+
+  return {
+    gen, living, extinct, compounds, shifts, stats, eras,
+    lifespanBuckets, usesBuckets, fitnessBuckets, categories,
+    conceptFreq, recentCompounds
+  };
+}
+
+function renderStats(d) {
+  const row = document.getElementById('stats-row');
+  const items = [
+    { value: d.gen.toLocaleString(), label: 'Generations' },
+    { value: d.living.length, label: 'Living Words' },
+    { value: d.stats.total_generated.toLocaleString(), label: 'Total Born' },
+    { value: d.stats.total_extinct.toLocaleString(), label: 'Total Dead' },
+    { value: (d.stats.total_extinct / d.stats.total_generated * 100).toFixed(1) + '%', label: 'Mortality Rate' },
+    { value: d.stats.total_compounds, label: 'Compounds' },
+    { value: (d.stats.total_generated / d.gen).toFixed(2), label: 'Births/Gen' },
+  ];
+  row.innerHTML = items.map(i => `
+    <div class="stat-cell">
+      <div class="value">${i.value}</div>
+      <div class="label">${i.label}</div>
+    </div>
+  `).join('');
+}
+
+function renderPyramid(d) {
+  const container = document.getElementById('pyramid-container');
+  
+  // Use only eras with data
+  const maxRate = Math.max(
+    ...d.eras.map(e => Math.max(e.births / e.gens * 100, e.deaths / e.gens * 100))
+  );
+  
+  let html = '<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:0.7rem;color:var(--text-dim);font-family:DM Mono,monospace">';
+  html += '<span style="color:var(--birth)">← BIRTHS</span>';
+  html += '<span>ERA</span>';
+  html += '<span style="color:var(--death)">DEATHS →</span>';
+  html += '</div>';
+  
+  for (const era of d.eras) {
+    const birthPer100 = era.births / era.gens * 100;
+    const deathPer100 = era.deaths / era.gens * 100;
+    const birthWidth = (birthPer100 / maxRate * 100).toFixed(1);
+    const deathWidth = (deathPer100 / maxRate * 100).toFixed(1);
+    
+    html += `<div class="pyramid-row">
+      <div class="pyramid-left">
+        <div class="pyramid-bar births" style="width:${birthWidth}%">${era.births}</div>
+      </div>
+      <div class="pyramid-label">${era.start}-${era.end}</div>
+      <div class="pyramid-right">
+        <div class="pyramid-bar deaths" style="width:${deathWidth}%">${era.deaths}</div>
+      </div>
+    </div>`;
+  }
+  
+  container.innerHTML = html;
+}
+
+function renderCompoundRate(d) {
+  new Chart(document.getElementById('compoundRateChart'), {
+    type: 'bar',
+    data: {
+      labels: d.eras.map(e => e.label),
+      datasets: [{
+        label: 'Compounds per gen',
+        data: d.eras.map(e => e.compoundRate),
+        backgroundColor: COLORS.compound + '99',
+        borderColor: COLORS.compound,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          title: { display: true, text: 'compounds/gen' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderShiftChart(d) {
+  new Chart(document.getElementById('shiftChart'), {
+    type: 'bar',
+    data: {
+      labels: d.eras.map(e => e.label),
+      datasets: [{
+        label: 'Sound shifts',
+        data: d.eras.map(e => e.shifts),
+        backgroundColor: COLORS.shift + '99',
+        borderColor: COLORS.shift,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          title: { display: true, text: 'shifts' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderLifespan(d) {
+  const keys = Object.keys(d.lifespanBuckets).sort((a, b) => Number(a) - Number(b));
+  new Chart(document.getElementById('lifespanChart'), {
+    type: 'bar',
+    data: {
+      labels: keys.map(k => `${k}-${Number(k)+4}`),
+      datasets: [{
+        label: 'Words',
+        data: keys.map(k => d.lifespanBuckets[k]),
+        backgroundColor: keys.map(k => {
+          const age = Number(k);
+          if (age < 10) return COLORS.death + '99';
+          if (age >= 50) return COLORS.accent + '99';
+          return COLORS.birth + '66';
+        }),
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { 
+          beginAtZero: true,
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          title: { display: true, text: 'count' }
+        },
+        x: { 
+          grid: { display: false },
+          title: { display: true, text: 'generations survived' }
+        }
+      }
+    }
+  });
+}
+
+function renderUses(d) {
+  const keys = Object.keys(d.usesBuckets).sort((a, b) => Number(a) - Number(b));
+  new Chart(document.getElementById('usesChart'), {
+    type: 'bar',
+    data: {
+      labels: keys.map(k => Number(k) === 0 ? '0' : `${k}-${Number(k)+4}`),
+      datasets: [{
+        label: 'Words',
+        data: keys.map(k => d.usesBuckets[k]),
+        backgroundColor: COLORS.accent + '88',
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.03)' } },
+        x: { grid: { display: false }, title: { display: true, text: 'uses in sentences' } }
+      }
+    }
+  });
+}
+
+function renderFitness(d) {
+  const keys = [];
+  for (let i = 0; i <= 10; i++) keys.push((i / 10).toFixed(1));
+  new Chart(document.getElementById('fitnessChart'), {
+    type: 'bar',
+    data: {
+      labels: keys,
+      datasets: [{
+        label: 'Words',
+        data: keys.map(k => d.fitnessBuckets[k] || 0),
+        backgroundColor: keys.map(k => {
+          const f = Number(k);
+          if (f <= 0.1) return COLORS.death + '99';
+          if (f >= 0.5) return COLORS.birth + '99';
+          return COLORS.accent + '66';
+        }),
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.03)' } },
+        x: { grid: { display: false }, title: { display: true, text: 'fitness level' } }
+      }
+    }
+  });
+}
+
+function renderElderInsight(d) {
+  const el = document.getElementById('elder-insight');
+  const sorted = d.living.sort((a, b) => (a[1].born) - (b[1].born));
+  const elder = sorted[0];
+  const second = sorted[1];
+  const elderAge = d.gen - elder[1].born;
+  const secondAge = d.gen - second[1].born;
+  
+  el.innerHTML = `
+    <div class="insight-title">The Elder</div>
+    <strong>${elder[0]}</strong> (${elder[1].meaning}) is the oldest living word at age ${elderAge}, 
+    with fitness ${elder[1].fitness.toFixed(2)}. 
+    ${elder[1].fitness <= 0.15 ? 'It is declining and will likely die soon.' : 'It still has some life force.'}
+    When it falls, <strong>${second[0]}</strong> (${second[1].meaning}, age ${secondAge}) inherits the title.
+    The succession is already written in the fitness numbers.
+  `;
+}
+
+function renderWordGrid(d) {
+  document.getElementById('gen-label').textContent = d.gen;
+  const grid = document.getElementById('word-grid');
+  const sorted = d.living.sort((a, b) => a[1].born - b[1].born);
+  
+  grid.innerHTML = sorted.map(([word, data]) => {
+    const age = d.gen - data.born;
+    const fitnessWidth = (data.fitness * 100).toFixed(0);
+    return `
+      <div class="word-card cat-${data.category}">
+        <div class="wname">${word}</div>
+        <div class="wmeaning">${data.meaning} · ${data.uses} uses</div>
+        <div class="age">age ${age}</div>
+        <div class="fitness-bar" style="width:${fitnessWidth}%"></div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderCategory(d) {
+  const labels = Object.keys(d.categories);
+  const colorMap = { natural: COLORS.natural, abstract: COLORS.abstract, action: COLORS.action, quality: COLORS.quality, relation: COLORS.relation, being: COLORS.being };
+  
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'doughnut',
+    data: {
+      labels: labels.map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+      datasets: [{
+        data: labels.map(l => d.categories[l]),
+        backgroundColor: labels.map(l => colorMap[l] || '#888'),
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { padding: 15, usePointStyle: true } }
+      }
+    }
+  });
+}
+
+function renderConceptBars(d) {
+  const container = document.getElementById('concept-bars');
+  const sorted = Object.entries(d.conceptFreq).sort((a, b) => b[1] - a[1]).slice(0, 20);
+  const max = sorted[0][1];
+  
+  container.innerHTML = sorted.map(([concept, count]) => `
+    <div class="concept-row">
+      <span class="cname">${concept}</span>
+      <div class="cbar" style="width:${(count / max * 100).toFixed(0)}%"></div>
+      <span class="ccount">${count}</span>
+    </div>
+  `).join('');
+}
+
+function renderCompoundTimeline(d) {
+  const container = document.getElementById('compound-timeline');
+  container.innerHTML = d.recentCompounds.map(([name, comp]) => `
+    <div class="compound-event">
+      <span class="gen-label">Gen ${comp.born}</span>
+      <span class="comp-meaning">${name}</span> = ${comp.compound_meaning}
+      <span style="color:var(--text-dim);font-size:0.75rem">(${comp.meanings.join(' + ')})</span>
+    </div>
+  `).join('');
+}
+
+function renderRatios(d) {
+  const container = document.getElementById('ratios-grid');
+  const gen = d.gen;
+  const totalBorn = d.stats.total_generated;
+  const totalDead = d.stats.total_extinct;
+  const pop = d.living.length;
+  
+  const ratios = [
+    { label: 'Birth Rate', value: (totalBorn / gen).toFixed(3) + '/gen', note: 'Words generated per generation' },
+    { label: 'Death Rate', value: (totalDead / gen).toFixed(3) + '/gen', note: 'Words lost per generation' },
+    { label: 'Net Growth', value: ((totalBorn - totalDead) / gen).toFixed(4) + '/gen', note: 'Population change per generation' },
+    { label: 'Turnover', value: ((totalDead / gen) / pop * 100).toFixed(1) + '%/gen', note: 'Percent of population replaced each gen' },
+    { label: 'Compound/Word', value: (d.compounds.length / totalBorn * 100).toFixed(1) + '%', note: 'Fraction of all words that get compounded' },
+    { label: 'Stillborn Rate', value: (d.extinct.filter(e => e.uses === 0).length / d.extinct.length * 100).toFixed(1) + '%', note: 'Words that die without ever being used' },
+    { label: 'Avg Uses/Death', value: (d.extinct.reduce((a, e) => a + e.uses, 0) / d.extinct.length).toFixed(1), note: 'Average sentence appearances before dying' },
+    { label: 'Compound Rate', value: (d.compounds.length / gen).toFixed(3) + '/gen', note: 'One new compound every ~6.5 generations' },
+  ];
+  
+  container.innerHTML = ratios.map(r => `
+    <div style="background:var(--surface2);padding:1rem;border-radius:2px">
+      <div style="font-family:'DM Mono',monospace;font-size:1.3rem;color:var(--accent)">${r.value}</div>
+      <div style="font-size:0.85rem;color:var(--text);margin-top:0.3rem">${r.label}</div>
+      <div style="font-size:0.7rem;color:var(--text-dim);margin-top:0.2rem">${r.note}</div>
+    </div>
+  `).join('');
+}
+
+async function init() {
+  try {
+    const state = await loadData();
+    const d = computeDemographics(state);
+    
+    renderStats(d);
+    renderPyramid(d);
+    renderCompoundRate(d);
+    renderShiftChart(d);
+    renderLifespan(d);
+    renderUses(d);
+    renderFitness(d);
+    renderElderInsight(d);
+    renderWordGrid(d);
+    renderCategory(d);
+    renderConceptBars(d);
+    renderCompoundTimeline(d);
+    renderRatios(d);
+    
+    // Sentence display
+    try {
+      const sentRes = await fetch('/api/state');
+      // Generate a sentence from living words
+      const words = Object.entries(state.words);
+      const sentence = words.slice(0, 4).map(([_, d]) => d.meaning).join(' ');
+      document.getElementById('sentence-display').textContent = 
+        `"${words.slice(0, 4).map(([w, _]) => w).join(' ')}" — ${sentence}`;
+    } catch(e) {}
+    
+    document.getElementById('footer-gen').textContent = d.gen;
+    document.getElementById('footer-pop').textContent = d.living.length;
+    
+    // Hide loading
+    document.getElementById('loading').classList.add('hidden');
+    
+  } catch(e) {
+    console.error(e);
+    document.getElementById('loading').innerHTML = '<span class="loading-text" style="color:var(--death)">Failed to load data</span>';
+  }
+}
+
+init();
+</script>
+</body>
+</html>
